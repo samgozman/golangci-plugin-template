@@ -1,0 +1,55 @@
+# Template-only: proves scripts/init.sh produces a working project.
+# scripts/init.sh deletes this file, so generated repos don't carry it.
+name: Template
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  init:
+    name: Rename with init.sh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        # GNU sed and BSD sed.
+        os: [ ubuntu-latest, macos-latest ]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Run init.sh in a temp copy
+        run: |
+          work="$RUNNER_TEMP/generated"
+          cp -R . "$work"
+          cd "$work"
+          scripts/init.sh github.com/acme/widget-lint widgetcheck
+          echo "WORK=$work" >> "$GITHUB_ENV"
+
+      - name: Check the rename
+        working-directory: ${{ env.WORK }}
+        run: |
+          test -d widgetcheck
+          test ! -e examplecheck
+          test ! -e scripts/init.sh
+          test ! -e .github/workflows/template.yml
+          test -L AGENTS.md
+          # README.md links back to the template on purpose.
+          if grep -rIl --exclude-dir=.git 'examplecheck\|samgozman/golangci-plugin-template' . \
+            | grep -v '^./README.md$'; then
+            echo "old names left after init.sh (files above)" >&2
+            exit 1
+          fi
+
+      - name: Test and vet the generated project
+        working-directory: ${{ env.WORK }}
+        run: |
+          make test
+          make vet
