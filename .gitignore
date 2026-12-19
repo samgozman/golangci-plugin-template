@@ -32,3 +32,8 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Custom golangci-lint binary built by `make build`
+bin/
+
+.DS_Store

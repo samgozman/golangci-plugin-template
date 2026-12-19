@@ -1,0 +1,26 @@
+# Example consumer config, also used to self-lint this repo via `make run`.
+# In a project you want to lint, this lives at the repo root and is run with
+# the custom binary: `./bin/custom-gcl run`.
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - examplecheck
+  settings:
+    custom:
+      examplecheck:
+        type: module
+        description: Example checks built from golangci-plugin-template.
+        original-url: github.com/samgozman/golangci-plugin-template
+        settings:
+          # Settings are grouped per analyzer.
+          nowcall:
+            # Flag time.Now, time.Since and time.Until so code takes its time
+            # from an injected clock. On by default; set false to turn it off.
+            enabled: true
+            # Import-path patterns to limit the rule to; "/..." selects a
+            # package and everything below it. Empty or unset checks every package.
+            packages: []
+            # Also check _test.go files (default false).
+            include-tests: false
