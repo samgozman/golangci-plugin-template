@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
 ### Added
 
 - Plugin shell `examplecheck` with per-analyzer settings and the type-info load mode.
@@ -20,3 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Linux and macOS.
 - README, CONTRIBUTING, agent guide (`CLAUDE.md`, linked as `AGENTS.md`) and a
   `new-analyzer` skill.
+
+[Unreleased]: https://github.com/samgozman/golangci-plugin-template/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/samgozman/golangci-plugin-template/releases/tag/v0.1.0
