@@ -102,7 +102,7 @@ The analyzer code is the same either way. What changes is where it lives and how
 <tr><td>
 
 ```yaml
-version: v2.12.2
+version: v2.15.0
 name: custom-gcl
 destination: ./bin
 plugins:
@@ -114,7 +114,7 @@ plugins:
 </td><td>
 
 ```yaml
-version: v2.12.2
+version: v2.15.0
 name: custom-gcl
 destination: ./bin
 plugins:

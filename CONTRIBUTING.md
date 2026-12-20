@@ -99,4 +99,24 @@ Each commit does one thing, and its body explains why.
 1. Move the `Unreleased` notes under a new version heading in `CHANGELOG.md`.
 2. Tag the release (`git tag vX.Y.Z && git push --tags`); users pin this tag in
    their `.custom-gcl.yml`.
-3. Keep the golangci-lint version in `.custom-gcl.yml` and the CI workflow in sync.
+
+## Bumping the toolchain
+
+The golangci-lint version is set in one place: `version:` in `.custom-gcl.yml`.
+CI reads it from there. The `lint` job builds with stable Go, so a new Go release
+can break it: an older golangci-lint can't read the export data a newer Go writes
+(e.g. `export data version 5`). To fix it, bump golangci-lint rather than holding
+Go back:
+
+1. Set `version:` in `.custom-gcl.yml` to a golangci-lint release built with that
+   Go or later.
+2. Update the `version:` lines in the `.custom-gcl.yml` examples in `README.md`.
+3. Bump `github.com/golangci/plugin-module-register` and `golang.org/x/tools` if
+   the new golangci-lint requires it (`make build` fails with a version conflict
+   if it does), then `make tidy`.
+4. Run `make build && ./bin/custom-gcl cache clean && make run` and
+   `make cover-check`.
+5. Note the bump in `CHANGELOG.md`: consumers pin the same version.
+
+Raising the `go` line in `go.mod` also changes the floor CI tests on (the `1.23.x`
+entry in the test matrix), so change both together.
