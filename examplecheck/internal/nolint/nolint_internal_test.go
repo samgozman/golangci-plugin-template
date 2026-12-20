@@ -20,6 +20,8 @@ func TestDirective(t *testing.T) {
 		{"names the plugin", "//nolint:examplecheck", true},
 		{"plugin in a list", "//nolint:gocritic,examplecheck,godot", true},
 		{"plugin with explanation", "//nolint:examplecheck // intentional", true},
+		{"bare with explanation", "//nolint // generated", true},
+		{"bare with spaced text", "//nolint all of it", true},
 		{"spaces around names", "//nolint: examplecheck , gocritic", true},
 		{"names an analyzer, not the plugin", "//nolint:nowcall", false},
 		{"other linters only", "//nolint:gocritic,godot", false},
@@ -125,6 +127,44 @@ func f() {
 
 	if !info.Suppresses(fset, callsByName(file)["g"]) {
 		t.Error("multi-line call should be suppressed by //nolint on its closing line")
+	}
+}
+
+func TestSuppressesBlockBelowDirective(t *testing.T) {
+	const src = `package p
+
+//nolint:examplecheck
+func f() {
+	g()
+}
+
+func k() {
+	//nolint
+	if true {
+		h()
+	}
+	m()
+	n() //nolint
+	o()
+	//nolint
+		q()
+}
+
+func r() { s() }
+`
+	fset, file := parseFile(t, src)
+	info := Collect(plugin, fset, file)
+	calls := callsByName(file)
+
+	for _, name := range []string{"g", "h"} {
+		if !info.Suppresses(fset, calls[name]) {
+			t.Errorf("%s() should be suppressed by //nolint on the line above its enclosing node", name)
+		}
+	}
+	for _, name := range []string{"m", "o", "q", "s"} {
+		if info.Suppresses(fset, calls[name]) {
+			t.Errorf("%s() should not be suppressed", name)
+		}
 	}
 }
 
