@@ -29,7 +29,7 @@ type Settings struct {
 func (s Settings) Validate() error {
 	for _, p := range s.Packages {
 		if !validPattern(p) {
-			return fmt.Errorf("packages: invalid pattern %q: want an import path, optionally ending in /...", p)
+			return fmt.Errorf("packages: invalid pattern %q: use an import path, or one ending in /... to include subpackages", p)
 		}
 	}
 	return nil
