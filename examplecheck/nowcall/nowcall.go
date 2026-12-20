@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/types/typeutil"
 
 	"github.com/samgozman/golangci-plugin-template/examplecheck/internal/nolint"
 )
@@ -26,7 +27,7 @@ type Settings struct {
 func NewAnalyzer(settings Settings) *analysis.Analyzer {
 	c := &checker{settings: settings}
 	return &analysis.Analyzer{
-		Name: "nowcall",
+		Name: name,
 		Doc:  "flag time.Now, time.Since and time.Until calls in code that should use an injected clock",
 		URL:  "https://github.com/samgozman/golangci-plugin-template",
 		Run:  c.run,
@@ -51,8 +52,12 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 
 		directives := nolint.Collect(c.settings.Plugin, pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				c.checkCall(pass, directives, call)
+			// One case per node kind the rule inspects. A rule about operators,
+			// conversions or assignments adds *ast.BinaryExpr, *ast.AssignStmt,
+			// *ast.IncDecStmt and so on here, each with its own check method.
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				c.checkCall(pass, directives, n)
 			}
 			return true
 		})
@@ -62,20 +67,18 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 }
 
 func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, call *ast.CallExpr) {
-	var id *ast.Ident
-	switch fun := call.Fun.(type) {
-	case *ast.SelectorExpr: // time.Now(), or t.Now() with an aliased import
-		id = fun.Sel
-	case *ast.Ident: // Now() through a dot import
-		id = fun
-	default:
+	// Resolve through type information, not source text, so aliased and dot
+	// imports still match and a local Now method or function does not.
+	// typeutil.Callee also sees through parentheses and explicit instantiation
+	// (pkg.F[int](x)); a call through a func-typed variable is not a *types.Func
+	// and is skipped. Origin maps an instantiated generic function back to its
+	// declaration, so matching by package and name works for generic callees.
+	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
+	if !ok {
 		return
 	}
-
-	// Resolve via Uses (not source text) so aliased and dot imports still match,
-	// and a local Now method or function does not.
-	fn, ok := pass.TypesInfo.Uses[id].(*types.Func)
-	if !ok || !isClockRead(fn) {
+	fn = fn.Origin()
+	if !isClockRead(fn) {
 		return
 	}
 
@@ -84,5 +87,12 @@ func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, call *a
 		return
 	}
 
-	pass.Reportf(call.Pos(), "time.%s reads the wall clock: use the injected clock (%s)", fn.Name(), tag)
+	report(pass, call, name, "time.%s reads the wall clock: use the injected clock", fn.Name())
+}
+
+// report emits a diagnostic ending in its source tag in parentheses: the
+// analyzer name, or the name of the setting that produced it, so users know
+// what to configure. Pass the tag per call when a rule has several settings.
+func report(pass *analysis.Pass, node ast.Node, tag, format string, args ...any) {
+	pass.Reportf(node.Pos(), format+" (%s)", append(args, tag)...)
 }
