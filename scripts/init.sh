@@ -67,6 +67,11 @@ done
 repo="$(printf '%s' "$module" | sed -E 's|/v[0-9]+$||')"
 repo="${repo##*/}"
 
+# Consumers pin the same golangci-lint version the repo builds with.
+gcl_version="$(awk '/^version:/ {print $2}' .custom-gcl.yml)"
+
+# A skeleton with the sections every plugin's users need. The nowcall row and
+# block are placeholders for the example rule; replace them with your own.
 cat > README.md <<EOF
 # $repo
 
@@ -74,14 +79,71 @@ A [golangci-lint](https://golangci-lint.run) module plugin, registered as \`$nam
 
 Generated from [golangci-plugin-template](https://github.com/samgozman/golangci-plugin-template).
 
-## Usage
+## Rules
+
+| Rule | Default | What it reports |
+|------|---------|-----------------|
+| \`nowcall\` | on | \`time.Now\`, \`time.Since\` and \`time.Until\` calls (the template's example: replace it) |
+
+<!-- One section per rule: what it reports, an example diagnostic, why, and how to fix it. -->
+
+## Install
+
+golangci-lint loads module plugins at build time. Add a \`.custom-gcl.yml\` to the
+repo you want to lint:
+
+\`\`\`yaml
+version: $gcl_version
+name: custom-gcl
+destination: ./bin
+plugins:
+  - module: '$module'
+    import: '$module/$name'
+    version: v0.1.0
+\`\`\`
+
+Then build the binary and run it in place of \`golangci-lint\`:
 
 \`\`\`bash
+golangci-lint custom
+./bin/custom-gcl run
+\`\`\`
+
+## Settings
+
+\`\`\`yaml
+linters:
+  enable:
+    - $name
+  settings:
+    custom:
+      $name:
+        type: module
+        settings:
+          nowcall:
+            enabled: true          # default true
+            packages: []           # import-path patterns; empty means all
+            include-tests: false   # default false
+\`\`\`
+
+Unknown keys are an error, so a typo fails the run instead of being ignored.
+
+## Suppressing a report
+
+golangci-lint knows the whole plugin as \`$name\`, so \`//nolint:$name\`,
+\`//nolint:all\` or a bare \`//nolint\` suppresses a report. Naming a rule
+(\`//nolint:nowcall\`) does not. A directive on its own line covers the
+declaration or statement below it.
+
+## Development
+
+\`\`\`bash
+make test    # run the tests
 make build   # build ./bin/custom-gcl with the plugin compiled in
 make run     # lint this repo with it
 \`\`\`
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 EOF
 
 cat > CHANGELOG.md <<'EOF'
@@ -106,5 +168,6 @@ Initialised $module with plugin "$name".
 Next steps:
   - check LICENSE (copyright holder and year)
   - make test && make vet
-  - replace the example analyzer nowcall with your own (see CLAUDE.md)
+  - add your analyzer, then remove nowcall (CLAUDE.md, "Removing the example")
+  - fill in README.md
 EOF

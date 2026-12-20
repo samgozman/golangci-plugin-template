@@ -11,7 +11,7 @@ linters:
     custom:
       examplecheck:
         type: module
-        description: Example checks built from golangci-plugin-template.
+        description: Checks built as a golangci-lint module plugin.
         original-url: github.com/samgozman/golangci-plugin-template
         settings:
           # Settings are grouped per analyzer.

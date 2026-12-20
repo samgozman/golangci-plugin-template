@@ -65,6 +65,20 @@ Within the package:
   the call is one it would report, then hands off.
 - `check.go`: the matching logic and pure helpers specific to this check.
 
+## Removing the example
+
+Once a real analyzer exists, delete `nowcall` in one commit:
+
+1. Delete `<plugin>/nowcall/`, its block in `Settings`, its `nowCall()` mapper,
+   its validation call in `New`, and its entry in `BuildAnalyzers`.
+2. Update `plugin_internal_test.go` (expected analyzer names, `TestNew`).
+3. Remove its `settings:` block from `.golangci.yml` and its row and block from
+   `README.md`.
+4. Replace the remaining mentions: `grep -rn nowcall --exclude-dir=.git .`
+   lists them (this file, `CONTRIBUTING.md`, the `new-analyzer` skill). Point
+   them at your own analyzer as the one to copy, rather than deleting the advice.
+5. If no analyzer needs `pass.TypesInfo` any more, consider `LoadModeSyntax`.
+
 ## Design principles
 
 - **An always-on baseline with no false positives; stricter checks are opt-in.**
