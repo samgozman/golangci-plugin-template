@@ -3,6 +3,7 @@
 package nowcall
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"strings"
@@ -21,6 +22,17 @@ type Settings struct {
 	Enabled      bool
 	Packages     []string // import-path patterns to limit the rule to; empty means all
 	IncludeTests bool     // also check _test.go files
+}
+
+// Validate rejects settings that can't be what the user meant. The plugin calls
+// it before NewAnalyzer, which has no error return.
+func (s Settings) Validate() error {
+	for _, p := range s.Packages {
+		if !validPattern(p) {
+			return fmt.Errorf("packages: invalid pattern %q: want an import path, optionally ending in /...", p)
+		}
+	}
+	return nil
 }
 
 // NewAnalyzer builds the nowcall analyzer for the given settings.

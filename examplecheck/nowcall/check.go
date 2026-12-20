@@ -43,3 +43,10 @@ func matchesPackage(patterns []string, path string) bool {
 	}
 	return false
 }
+
+// validPattern reports whether p is a pattern matchesPackage understands: a
+// non-empty import path, with "..." only as a trailing "/..." element.
+func validPattern(p string) bool {
+	path := strings.TrimSuffix(p, "/...")
+	return path != "" && !strings.Contains(path, "...")
+}
