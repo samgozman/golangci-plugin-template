@@ -19,7 +19,7 @@ is for working on the code.
 make test          # go test -race -v ./...
 make cover-check   # tests + coverage gate (CI fails below 90%)
 make vet           # go vet ./...
-make tidy          # go mod tidy (CI fails if it changes go.mod/go.sum)
+make tidy          # go mod tidy in every module, fixtures included (CI fails on any change)
 make build         # build ./bin/custom-gcl with the plugin compiled in
 make run           # self-lint this repo with that binary
 ```

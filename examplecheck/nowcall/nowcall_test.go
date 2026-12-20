@@ -24,39 +24,39 @@ func defaults() nowcall.Settings {
 // injected Clock, a local Now and other time APIs are not.
 func TestNowCall(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()),
-		"examplecheckfixtures/flagged", "examplecheckfixtures/benign",
-		"examplecheckfixtures/aliased", "examplecheckfixtures/dotimport")
+		"nowcallfixtures/flagged", "nowcallfixtures/benign",
+		"nowcallfixtures/aliased", "nowcallfixtures/dotimport")
 }
 
 // TestNowCall_Disabled: with Enabled off, nothing is reported.
 func TestNowCall_Disabled(t *testing.T) {
 	s := defaults()
 	s.Enabled = false
-	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s), "examplecheckfixtures/disabled")
+	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s), "nowcallfixtures/disabled")
 }
 
 // TestNowCall_Packages: only packages matching a pattern are checked.
 func TestNowCall_Packages(t *testing.T) {
 	s := defaults()
-	s.Packages = []string{"examplecheckfixtures/pkgfilter/included/..."}
+	s.Packages = []string{"nowcallfixtures/pkgfilter/included/..."}
 	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s),
-		"examplecheckfixtures/pkgfilter/included", "examplecheckfixtures/pkgfilter/excluded")
+		"nowcallfixtures/pkgfilter/included", "nowcallfixtures/pkgfilter/excluded")
 }
 
 // TestNowCall_TestsSkipped: by default _test.go files are not checked.
 func TestNowCall_TestsSkipped(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()), "examplecheckfixtures/tests")
+	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()), "nowcallfixtures/tests")
 }
 
 // TestNowCall_IncludeTests: with IncludeTests on, _test.go files are checked too.
 func TestNowCall_IncludeTests(t *testing.T) {
 	s := defaults()
 	s.IncludeTests = true
-	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s), "examplecheckfixtures/includetests")
+	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s), "nowcallfixtures/includetests")
 }
 
 // TestNowCall_Nolint: line, //nolint:all and file-level directives suppress.
 func TestNowCall_Nolint(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()),
-		"examplecheckfixtures/nolint", "examplecheckfixtures/nolintall", "examplecheckfixtures/nolintfile")
+		"nowcallfixtures/nolint", "nowcallfixtures/nolintall", "nowcallfixtures/nolintfile")
 }

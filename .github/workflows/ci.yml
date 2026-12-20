@@ -23,10 +23,17 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
 
-      - name: Verify go.mod/go.sum are tidy
+      # Covers the fixture modules too. status, not diff, so a go.sum that tidy
+      # creates (untracked) also fails.
+      - name: Verify every module is tidy
         run: |
           make tidy
-          git diff --exit-code go.mod go.sum
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            echo "run make tidy and commit the result" >&2
+            exit 1
+          fi
 
       - name: Vet
         run: make vet

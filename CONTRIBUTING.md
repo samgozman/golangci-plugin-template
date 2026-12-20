@@ -17,7 +17,7 @@ The [`Makefile`](Makefile) is the canonical entry point. Run `make help` to list
 | `make test-cov`    | Run the tests and write `coverage.out`.                          |
 | `make cover-check` | Run tests and fail if coverage drops below 90%.                  |
 | `make vet`         | `go vet ./...`.                                                  |
-| `make tidy`        | `go mod tidy`.                                                   |
+| `make tidy`        | `go mod tidy` in every module, including `testdata/` fixtures.  |
 | `make build`       | Build a custom golangci-lint binary with the plugin compiled in. |
 | `make run`         | Self-lint this repo with that custom binary.                     |
 
