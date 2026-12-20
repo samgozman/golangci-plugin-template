@@ -52,6 +52,14 @@ Keep new rules quiet by default: a check that can produce false positives should
 opt-in, and anything that can't be resolved statically should be skipped rather
 than reported.
 
+Settings are strict: `register.DecodeSettings` rejects unknown keys, and each
+analyzer's `Settings.Validate` (called from `New` in `plugin.go`) rejects values
+that can't be meant. `NewAnalyzer` has no error return, so validation goes there.
+
+A rule about a third-party library matches it through a stub module and checks
+the stub against the real library: see
+[docs/third-party-library.md](docs/third-party-library.md).
+
 ## Tests
 
 Behaviour is verified with [`analysistest`](https://pkg.go.dev/golang.org/x/tools/go/analysis/analysistest)
@@ -72,7 +80,8 @@ changing behaviour:
 
 - Comments explain *why* a non-obvious thing is done, not what the code plainly says.
 - Resolve calls through `pass.TypesInfo`, never by matching source text.
-- End every diagnostic with its source tag in parentheses, e.g. `(nowcall)`.
+- End every diagnostic with its source tag in parentheses, e.g. `(nowcall)`;
+  `report` adds it.
 - Keep package-level state out of analyzers; settings travel on the `checker`.
 
 ## Commit messages
@@ -91,8 +100,9 @@ Each commit does one thing, and its body explains why.
 - Keep changes small and focused; one behavioural change per PR.
 - Make sure `make cover-check`, `make vet` and `make tidy` are clean. CI runs all
   three, plus a build-and-self-lint job, on every PR.
-- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) and update [`README.md`](README.md)
-  when behaviour changes.
+- Add an entry to [`CHANGELOG.md`](CHANGELOG.md) for changes users would notice,
+  and update [`README.md`](README.md) when behaviour changes. Internal-only
+  changes (tests, CI, refactors) need no entry.
 
 ## Releasing (maintainers)
 
