@@ -10,15 +10,10 @@ import (
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/types/typeutil"
-
-	"github.com/samgozman/golangci-plugin-template/examplecheck/internal/nolint"
 )
 
 // Settings configures the nowcall analyzer.
 type Settings struct {
-	// Plugin is the name golangci-lint registers the plugin under; a //nolint
-	// directive must name it (not the analyzer) to suppress a diagnostic.
-	Plugin       string
 	Enabled      bool
 	Packages     []string // import-path patterns to limit the rule to; empty means all
 	IncludeTests bool     // also check _test.go files
@@ -62,14 +57,13 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 
-		directives := nolint.Collect(c.settings.Plugin, pass.Fset, file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			// One case per node kind the rule inspects. A rule about operators,
 			// conversions or assignments adds *ast.BinaryExpr, *ast.AssignStmt,
 			// *ast.IncDecStmt and so on here, each with its own check method.
 			switch n := n.(type) {
 			case *ast.CallExpr:
-				c.checkCall(pass, directives, n)
+				c.checkCall(pass, n)
 			}
 			return true
 		})
@@ -78,7 +72,7 @@ func (c *checker) run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, call *ast.CallExpr) {
+func (c *checker) checkCall(pass *analysis.Pass, call *ast.CallExpr) {
 	// Resolve through type information, not source text, so aliased and dot
 	// imports still match and a local Now method or function does not.
 	// typeutil.Callee also sees through parentheses and explicit instantiation
@@ -94,17 +88,16 @@ func (c *checker) checkCall(pass *analysis.Pass, directives nolint.Info, call *a
 		return
 	}
 
-	// Honor //nolint only after confirming the call is one we would report.
-	if directives.Suppresses(pass.Fset, call) {
-		return
-	}
-
 	report(pass, call, name, "time.%s reads the wall clock: use the injected clock", fn.Name())
 }
 
 // report emits a diagnostic ending in its source tag in parentheses: the
 // analyzer name, or the name of the setting that produced it, so users know
 // what to configure. Pass the tag per call when a rule has several settings.
+//
+// Report every finding: never drop one because of a //nolint directive.
+// golangci-lint's nolint processor does the filtering, and its nolintlint linter
+// only sees a directive as used when the diagnostic reaches it.
 func report(pass *analysis.Pass, node ast.Node, tag, format string, args ...any) {
 	pass.Reportf(node.Pos(), format+" (%s)", append(args, tag)...)
 }

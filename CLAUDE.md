@@ -50,11 +50,8 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
   analyzer's settings by its mapper. `GetLoadMode` returns `LoadModeTypesInfo`. Switch to `LoadModeSyntax` only if
   every analyzer works on the AST alone: it is faster, but `pass.TypesInfo` is empty.
 - `examplecheck/nowcall/`: one analyzer, holding only its own domain logic.
-- `examplecheck/internal/nolint/`: `//nolint` parsing (`Collect`) and suppression
-  (`Info.Suppresses`), shared by every analyzer. It mirrors golangci-lint: a
-  directive covers its own line, and a directive on its own line also covers the
-  declaration or statement that starts on the next line in the same column.
-- `internal/` is also where logic shared by several analyzers goes (a type
+- `examplecheck/internal/` (create it when needed) is where logic shared by
+  several analyzers goes (a type
   matcher, a value tracer). Each such package gets its own white-box tests; don't
   rely on the analyzers' fixtures to cover it. If several need to type-check a
   snippet in tests, give them one shared helper rather than a copy each.
@@ -64,8 +61,8 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
 
 Create a sibling package next to `nowcall/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`. Add a settings block for it to
-`Settings` in `plugin.go` with a mapper, validate it in `New`, append it to
-`BuildAnalyzers`, and pass the plugin `name` into its settings. The `new-analyzer` skill in `.claude/skills/` walks
+`Settings` in `plugin.go` with a mapper, validate it in `New`, and append it to
+`BuildAnalyzers`. The `new-analyzer` skill in `.claude/skills/` walks
 through the steps.
 
 Within the package:
@@ -75,9 +72,8 @@ Within the package:
   state). `run` walks the AST and dispatches on a node type switch: one case and
   one check method per node kind (calls, binary expressions, assignments...).
   `checkCall` resolves the callee with `typeutil.Callee` and `Origin()`, so
-  aliased, dot-imported, parenthesised and generic callees still match. It honours
-  `//nolint` only after confirming the node is one it would report, then calls
-  `report` with the tag.
+  aliased, dot-imported, parenthesised and generic callees still match. It then calls
+  `report` with the tag; it never looks at `//nolint` (see the gotcha below).
 - `check.go`: the analyzer `name`, the matching logic and pure helpers specific
   to this check.
 
@@ -105,16 +101,23 @@ Once a real analyzer exists, delete `nowcall` in one commit:
 - **Tag every diagnostic with its source.** `report` appends the tag: `(nowcall)`,
   or the name of the setting that produced the diagnostic, so users know what to
   configure.
+- **Report every finding; never self-suppress.** golangci-lint applies
+  `//nolint`. An analyzer that drops a diagnostic under a directive hides it from
+  golangci-lint too, so `nolintlint` (`allow-unused: false`) calls the directive
+  unused and `golangci-lint run --fix` deletes it, after which the finding comes
+  back.
 - **Reject bad config loudly.** Unknown keys and invalid values fail at startup;
   never fall back silently.
 
 ## Gotcha: `//nolint` names the plugin, not the analyzer
 
-golangci-lint knows the whole plugin as `examplecheck`, so `//nolint:examplecheck`,
-`//nolint:all` or a bare `//nolint` suppresses a diagnostic. `//nolint:nowcall`
-does **not**. The analyzers apply suppression themselves through `internal/nolint`
-so `analysistest` behaves like golangci-lint. They can't import the plugin package
-(import cycle), so `plugin.go` passes `name` down in each analyzer's settings.
+golangci-lint knows the whole plugin as `examplecheck`, the name registered in
+`plugin.go`, and its nolint processor matches directives against that name. So
+`//nolint:examplecheck`, `//nolint:all`, a bare `//nolint` or a file-level
+directive suppresses a diagnostic, and `//nolint:nowcall` does **not** (golangci-lint
+warns about an unknown linter). The analyzers don't parse directives at all, so
+plain `analysistest` runs ignore `//nolint`: a fixture line with a directive
+still needs its `// want`.
 
 ## Tests
 
@@ -122,6 +125,8 @@ so `analysistest` behaves like golangci-lint. They can't import the plugin packa
   `examplecheck/nowcall/testdata/`: **one package per scenario**, with `// want`
   regexps next to the expected diagnostics. The fixture is the spec, so keep it
   readable.
+- To check `//nolint` behaviour, build the binary (`make build`) and run it on
+  a module with the directive; `analysistest` does not apply directives.
 - A fixture with no `// want` only proves something if the analyzer would
   otherwise report there. When adding a negative fixture, break the analyzer
   briefly (e.g. make the matcher accept everything) and check the test fails with
@@ -138,7 +143,7 @@ so `analysistest` behaves like golangci-lint. They can't import the plugin packa
 Comments explain *why* a non-obvious thing is done, not what the code plainly
 says. Keep changes small: one behavioural change per PR. Add a `CHANGELOG.md`
 entry for anything a user of the plugin would notice (rules, messages, settings,
-`//nolint` handling, the golangci-lint version), and update `README.md` when
+the golangci-lint version), and update `README.md` when
 behaviour changes. Internal-only changes (tests, CI, refactors, docs for
 contributors) need no entry.
 

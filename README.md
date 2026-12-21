@@ -9,7 +9,6 @@ of its code and has no dependency on this one. It comes with:
 
 - a plugin shell with per-analyzer settings;
 - one small example analyzer, `nowcall`, with `analysistest` fixtures;
-- a shared `//nolint` helper, so suppression also works in plain `analysistest` runs;
 - a Makefile, CI with a 90% coverage floor and a build-and-self-lint job, and Dependabot;
 - contributor and agent guides, including a Claude Code skill for adding an analyzer.
 
@@ -70,7 +69,15 @@ linters:
 
 The rule is invented for the template. It is small enough to read in one sitting
 and still shows the parts every analyzer needs: settings, type-based call
-resolution, `//nolint` handling, and fixtures.
+resolution, and fixtures.
+
+`//nolint` is left to golangci-lint. Name the plugin, not the rule:
+`//nolint:examplecheck`, `//nolint:all`, a bare `//nolint` or a file-level
+directive suppresses a report, and `//nolint:nowcall` does not. The analyzers
+report every finding and never read directives themselves: a diagnostic dropped
+inside the plugin never reaches golangci-lint, so `nolintlint` (with
+`allow-unused: false`) would call the directive unused and `run --fix` would
+delete it.
 
 ## Layout
 
@@ -80,7 +87,6 @@ resolution, `//nolint` handling, and fixtures.
 | `examplecheck/nowcall/nowcall.go`      | `Settings`, `NewAnalyzer`, the `checker`, the AST walk and call dispatch.       |
 | `examplecheck/nowcall/check.go`        | The matching logic.                                                             |
 | `examplecheck/nowcall/testdata/`       | `analysistest` fixtures: a separate module, one package per scenario.           |
-| `examplecheck/internal/nolint/`        | `//nolint` parsing and suppression, shared by every analyzer.                   |
 | `.custom-gcl.yml`                      | Tells `golangci-lint custom` which plugins to compile in.                       |
 | `.golangci.yml`                        | Example consumer config; also self-lints this repo.                             |
 | `docs/`                                | Recipes, e.g. matching a third-party library through a stub module.             |
@@ -150,6 +156,49 @@ by package path through `go/types`, and keep two extra modules:
 [docs/third-party-library.md](docs/third-party-library.md) has the recipe: the
 `go.mod` files, the Makefile target, the CI job and the Dependabot entry. This
 template ships no stub because `nowcall` only uses the standard library.
+
+## Rolling it out
+
+Notes from running a plugin built from this template on a real codebase.
+
+**Pin the toolchain and the golangci-lint version.** The custom binary can only
+load code for a Go version no newer than the one it was built with: a binary
+built with an older Go fails on a newer-Go module (`file requires newer Go
+version`, or "the Go language version used to build golangci-lint is lower than
+the targeted Go version"). In the consumer repo, build and run with the Go
+version its `go.mod` declares, and fetch golangci-lint at the version
+`.custom-gcl.yml` pins, so no global install is needed:
+
+```make
+# Go version from go.mod, golangci-lint version from .custom-gcl.yml.
+GO_VERSION  := $(shell awk '/^go / {print $$2}' go.mod)
+GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
+# +auto: use at least GO_VERSION, newer if golangci-lint itself needs it.
+export GOTOOLCHAIN := go$(GO_VERSION)+auto
+
+bin/custom-gcl: .custom-gcl.yml go.mod
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
+
+.PHONY: lint
+lint: bin/custom-gcl
+	./bin/custom-gcl run
+```
+
+`GOTOOLCHAIN` needs a full version (`go 1.25.0`, not `go 1.25`); if `go.mod`
+has a `toolchain` line, use that instead. The `+auto` matters when `go.mod` is
+older than the Go that golangci-lint requires: a plain `GOTOOLCHAIN=go1.23.0`
+can't build it at all.
+
+**Count everything on a first run.** golangci-lint shows at most three issues
+with the same message by default (`max-same-issues: 3`), and a rule's
+diagnostics usually share one. To measure how many findings a rule really has,
+pass `--max-same-issues=0 --max-issues-per-linter=0`.
+
+**Run the whole tree in CI.** A check that passes analysis facts between
+packages can report a finding in one package because of a change in another, on
+a line nobody touched. A pre-commit hook that uses `--new-from-rev` (or lints
+only the changed packages) keeps only findings on changed lines and hides those,
+so keep a full-tree run in CI.
 
 ## Development
 
