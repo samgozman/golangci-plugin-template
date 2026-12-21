@@ -11,13 +11,9 @@ import (
 // Fixtures live in testdata/, a self-contained module (see testdata/go.mod), so
 // the patterns below are module-relative package paths.
 
-// plugin is the name the analyzer receives from plugin.go; //nolint directives
-// in the fixtures name it.
-const plugin = "examplecheck"
-
 // defaults mirrors what plugin.go builds from an empty settings block.
 func defaults() nowcall.Settings {
-	return nowcall.Settings{Plugin: plugin, Enabled: true}
+	return nowcall.Settings{Enabled: true}
 }
 
 // TestNowCall: direct, aliased and dot-imported clock reads are reported; an
@@ -55,8 +51,9 @@ func TestNowCall_IncludeTests(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(s), "nowcallfixtures/includetests")
 }
 
-// TestNowCall_Nolint: line, //nolint:all and file-level directives suppress.
-func TestNowCall_Nolint(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()),
-		"nowcallfixtures/nolint", "nowcallfixtures/nolintall", "nowcallfixtures/nolintfile")
+// TestNowCall_NolintStillReported: the analyzer never suppresses its own
+// diagnostics. golangci-lint applies //nolint; dropping them here would make
+// nolintlint call every such directive unused.
+func TestNowCall_NolintStillReported(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), nowcall.NewAnalyzer(defaults()), "nowcallfixtures/nolint")
 }

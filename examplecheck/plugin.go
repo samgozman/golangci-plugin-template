@@ -12,8 +12,7 @@ import (
 
 // name is the linter name golangci-lint knows this plugin by: the key under
 // linters.settings.custom in .golangci.yml, and the name a //nolint directive
-// must use. Analyzers receive it through their settings, since they cannot
-// import this package without an import cycle.
+// must use (golangci-lint matches it, not an analyzer name).
 const name = "examplecheck"
 
 func init() {
@@ -75,7 +74,6 @@ func deref[T any](p *T, def T) T {
 func (p *plugin) nowCall() nowcall.Settings {
 	s := p.settings.NowCall
 	return nowcall.Settings{
-		Plugin:       name,
 		Enabled:      deref(s.Enabled, true),
 		Packages:     s.Packages,
 		IncludeTests: deref(s.IncludeTests, false),
