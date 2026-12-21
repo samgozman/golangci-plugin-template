@@ -39,12 +39,15 @@ Below, `<plugin>` is the plugin directory (the one holding `plugin.go`) and
    `nowcall_test.go`, and the package clause. Keep `nowcall_internal_test.go`
    only if you keep a pure helper it tests (`matchesPackage`, `validPattern`);
    otherwise write one for your own helpers.
-2. In `<name>.go`, keep the shape: `Settings` (including `Plugin`), `Validate`,
+2. In `<name>.go`, keep the shape: `Settings`, `Validate`,
    `NewAnalyzer`, the `checker`, `run`, the check methods and `report`. Change the
    `Doc`, the node kinds in `run`, and the settings.
 3. Put the matching logic in `check.go`, and set `name` to `<name>`. Pass `name`
    as the tag to `report`, or the setting's key when a diagnostic comes from a
    particular setting.
+   Report every finding: don't skip a node because of a `//nolint` comment.
+   golangci-lint applies the directives; a diagnostic the analyzer drops never
+   reaches it, so `nolintlint` calls the directive unused and `--fix` deletes it.
 4. In `testdata/go.mod`, rename the module to `<name>fixtures` (and every import
    path in `<name>_test.go`). Module names must differ between analyzers.
 5. Delete `testdata/` scenarios that don't apply.
@@ -71,8 +74,8 @@ In `<plugin>/plugin.go`:
    don't collide with a shared top-level option (e.g. a shared `money-types`
    list next to a `moneytypes` block is confusing: rename one).
 2. Add a `<name>()` mapper that returns the analyzer's `Settings`, passing
-   `Plugin: name`, each setting through `deref` with its default, and any shared
-   top-level options.
+   each setting through `deref` with its default, and any shared top-level
+   options.
 3. Call its `Validate()` in `New`, and append `<name>.NewAnalyzer(p.<name>())`
    to `BuildAnalyzers`.
 4. Change `GetLoadMode` only if step 1 decided so.
@@ -98,7 +101,10 @@ combination in `<name>_test.go`. Cover:
 - `disabled` (if the rule can be turned off), and for an opt-in rule, an
   enabled rule with empty config that reports nothing.
 - `tests` and `includetests` if the rule skips `_test.go` files.
-- `nolint`, `nolintall` and `nolintfile`.
+- No `//nolint` scenarios: `analysistest` doesn't apply directives, and the
+  analyzer must not either. `nowcall`'s `nolint` fixture pins that a directive
+  doesn't hide a diagnostic. Drop the copy of it (and its test) from your
+  package; adapt it to your analyzer only when you delete `nowcall`.
 
 Every fixture without a `// want` must be proven: break the analyzer so it
 would report there, run the test, and restore. A break that doesn't compile

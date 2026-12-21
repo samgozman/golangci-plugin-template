@@ -33,8 +33,9 @@ The plugin is a thin registration shell around one analyzer per check:
   are added.
 - [`examplecheck/nowcall/`](examplecheck/nowcall) is the example analyzer and the
   shape to copy.
-- [`examplecheck/internal/nolint/`](examplecheck/internal/nolint) handles `//nolint`
-  directives for every analyzer.
+- `//nolint` is golangci-lint's job: analyzers report every finding and never
+  read directives, so `nolintlint` sees each directive that suppresses one as
+  used. A directive names the plugin (`//nolint:examplecheck`), not an analyzer.
 
 ## Adding an analyzer
 

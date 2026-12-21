@@ -9,7 +9,6 @@ of its code and has no dependency on this one. It comes with:
 
 - a plugin shell with per-analyzer settings;
 - one small example analyzer, `nowcall`, with `analysistest` fixtures;
-- a shared `//nolint` helper, so suppression also works in plain `analysistest` runs;
 - a Makefile, CI with a 90% coverage floor and a build-and-self-lint job, and Dependabot;
 - contributor and agent guides, including a Claude Code skill for adding an analyzer.
 
@@ -70,7 +69,15 @@ linters:
 
 The rule is invented for the template. It is small enough to read in one sitting
 and still shows the parts every analyzer needs: settings, type-based call
-resolution, `//nolint` handling, and fixtures.
+resolution, and fixtures.
+
+`//nolint` is left to golangci-lint. Name the plugin, not the rule:
+`//nolint:examplecheck`, `//nolint:all`, a bare `//nolint` or a file-level
+directive suppresses a report, and `//nolint:nowcall` does not. The analyzers
+report every finding and never read directives themselves: a diagnostic dropped
+inside the plugin never reaches golangci-lint, so `nolintlint` (with
+`allow-unused: false`) would call the directive unused and `run --fix` would
+delete it.
 
 ## Layout
 
@@ -80,7 +87,6 @@ resolution, `//nolint` handling, and fixtures.
 | `examplecheck/nowcall/nowcall.go`      | `Settings`, `NewAnalyzer`, the `checker`, the AST walk and call dispatch.       |
 | `examplecheck/nowcall/check.go`        | The matching logic.                                                             |
 | `examplecheck/nowcall/testdata/`       | `analysistest` fixtures: a separate module, one package per scenario.           |
-| `examplecheck/internal/nolint/`        | `//nolint` parsing and suppression, shared by every analyzer.                   |
 | `.custom-gcl.yml`                      | Tells `golangci-lint custom` which plugins to compile in.                       |
 | `.golangci.yml`                        | Example consumer config; also self-lints this repo.                             |
 | `docs/`                                | Recipes, e.g. matching a third-party library through a stub module.             |
