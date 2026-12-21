@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+### Fixed
+
+- README "Rolling it out": the Makefile snippet no longer exports
+  `GOTOOLCHAIN=go<go.mod>+auto` for every target. It builds golangci-lint
+  through `go run` with the same Go that lints, and pins `GOTOOLCHAIN` only
+  when the local Go is older than `go.mod`, for build and run together. A
+  binary built with one Go and run against a newer Go's standard library fails
+  with a `typecheck` error, and the old export also moved tests off the local Go.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
@@ -75,7 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README, CONTRIBUTING, agent guide (`CLAUDE.md`, linked as `AGENTS.md`) and a
   `new-analyzer` skill.
 
-[Unreleased]: https://github.com/samgozman/golangci-plugin-template/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/samgozman/golangci-plugin-template/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/samgozman/golangci-plugin-template/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/samgozman/golangci-plugin-template/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/samgozman/golangci-plugin-template/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samgozman/golangci-plugin-template/releases/tag/v0.1.0

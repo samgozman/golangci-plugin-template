@@ -161,20 +161,18 @@ template ships no stub because `nowcall` only uses the standard library.
 
 Notes from running a plugin built from this template on a real codebase.
 
-**Pin the toolchain and the golangci-lint version.** The custom binary can only
-load code for a Go version no newer than the one it was built with: a binary
-built with an older Go fails on a newer-Go module (`file requires newer Go
-version`, or "the Go language version used to build golangci-lint is lower than
-the targeted Go version"). In the consumer repo, build and run with the Go
-version its `go.mod` declares, and fetch golangci-lint at the version
-`.custom-gcl.yml` pins, so no global install is needed:
+**Build and lint with one Go toolchain.** A custom binary can only load code and
+a standard library no newer than the Go it was built with. Otherwise it
+fails with `file requires newer Go version`, "the Go language version used to
+build golangci-lint is lower than the targeted Go version", or a `typecheck`
+error inside the standard library. A `golangci-lint` already on `PATH` was
+built with whatever Go its installer had, which is how this usually happens.
+So fetch golangci-lint at the version `.custom-gcl.yml` pins through `go run`,
+which compiles it with your current Go and needs no global install:
 
 ```make
-# Go version from go.mod, golangci-lint version from .custom-gcl.yml.
-GO_VERSION  := $(shell awk '/^go / {print $$2}' go.mod)
+# golangci-lint version from .custom-gcl.yml; built by the same Go you lint with.
 GCL_VERSION := $(shell awk '/^version:/ {print $$2}' .custom-gcl.yml)
-# +auto: use at least GO_VERSION, newer if golangci-lint itself needs it.
-export GOTOOLCHAIN := go$(GO_VERSION)+auto
 
 bin/custom-gcl: .custom-gcl.yml go.mod
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GCL_VERSION) custom
@@ -184,10 +182,12 @@ lint: bin/custom-gcl
 	./bin/custom-gcl run
 ```
 
-`GOTOOLCHAIN` needs a full version (`go 1.25.0`, not `go 1.25`); if `go.mod`
-has a `toolchain` line, use that instead. The `+auto` matters when `go.mod` is
-older than the Go that golangci-lint requires: a plain `GOTOOLCHAIN=go1.23.0`
-can't build it at all.
+If your local Go is older than your `go.mod`, set
+`GOTOOLCHAIN=go<go.mod version>+auto` (a full version such as `go1.25.0+auto`;
+use the `toolchain` line if `go.mod` has one) for both the build and the run,
+never for the build alone. A binary built with one Go and run against a newer
+Go's standard library fails the same way. `go.mod` is a prerequisite so a Go
+bump rebuilds the binary.
 
 **Count everything on a first run.** golangci-lint shows at most three issues
 with the same message by default (`max-same-issues: 3`), and a rule's
