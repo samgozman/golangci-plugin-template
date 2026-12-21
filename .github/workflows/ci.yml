@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Keep in sync with the `version` field in .custom-gcl.yml.
-  GOLANGCI_LINT_VERSION: v2.12.2
-
 jobs:
   test:
     name: Test
@@ -27,10 +23,17 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
 
-      - name: Verify go.mod/go.sum are tidy
+      # Covers the fixture modules too. status, not diff, so a go.sum that tidy
+      # creates (untracked) also fails.
+      - name: Verify every module is tidy
         run: |
           make tidy
-          git diff --exit-code go.mod go.sum
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            echo "run make tidy and commit the result" >&2
+            exit 1
+          fi
 
       - name: Vet
         run: make vet
@@ -46,17 +49,21 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # golangci-lint v2.12.2 can't read the export data Go 1.27 writes
-          # ("export data version 5"). Raise this together with GOLANGCI_LINT_VERSION.
-          go-version: "1.26.x"
+          # Lint with the same Go the tests use. golangci-lint must be able to
+          # read the export data this Go writes: if a new Go release breaks the
+          # build, raise `version` in .custom-gcl.yml (see CONTRIBUTING.md,
+          # "Bumping the toolchain") rather than pinning an older Go here.
+          go-version: stable
 
       # This repo's .golangci.yml enables the `examplecheck` custom module
       # linter, so it can only be linted by a golangci-lint binary that has
       # the plugin compiled in. We install the upstream binary, use it to
       # build that custom binary (proving the plugin integrates), then lint
       # this repo with the result.
+      # .custom-gcl.yml is the only place the golangci-lint version is set.
       - name: Install golangci-lint
         run: |
+          GOLANGCI_LINT_VERSION="$(awk '/^version:/ {print $2}' .custom-gcl.yml)"
           curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
             | sh -s -- -b "$(go env GOPATH)/bin" "${GOLANGCI_LINT_VERSION}"
 

@@ -1,7 +1,9 @@
-// Package examplecheck wires the example checks into golangci-lint as a module plugin.
+// Package examplecheck wires the plugin's analyzers into golangci-lint as a module plugin.
 package examplecheck
 
 import (
+	"fmt"
+
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
@@ -20,6 +22,11 @@ func init() {
 
 // Settings is the shape of the `settings:` block under this plugin in .golangci.yml.
 // Each analyzer has its own nested block, so analyzers added later don't collide.
+// An option several analyzers share goes here as a top-level field, next to the
+// blocks, and is passed into each analyzer's own Settings in BuildAnalyzers.
+//
+// register.DecodeSettings rejects unknown keys, so a typo in .golangci.yml fails
+// the run instead of being ignored. Renaming a json tag is a breaking change.
 type Settings struct {
 	NowCall NowCallSettings `json:"nowcall"`
 }
@@ -44,7 +51,15 @@ func New(raw any) (register.LinterPlugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &plugin{settings: s}, nil
+	p := &plugin{settings: s}
+
+	// NewAnalyzer has no error return, so reject settings that can't be what the
+	// user meant here: golangci-lint reports it as a config error at startup.
+	if err := p.nowCall().Validate(); err != nil {
+		return nil, fmt.Errorf("%s: settings.nowcall: %w", name, err)
+	}
+
+	return p, nil
 }
 
 // deref returns *p when set, or def when the pointer is nil, keeping each
@@ -56,15 +71,20 @@ func deref[T any](p *T, def T) T {
 	return def
 }
 
+// nowCall maps the nowcall block onto the analyzer's settings, with defaults.
+func (p *plugin) nowCall() nowcall.Settings {
+	s := p.settings.NowCall
+	return nowcall.Settings{
+		Plugin:       name,
+		Enabled:      deref(s.Enabled, true),
+		Packages:     s.Packages,
+		IncludeTests: deref(s.IncludeTests, false),
+	}
+}
+
 func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
-	s := p.settings
 	return []*analysis.Analyzer{
-		nowcall.NewAnalyzer(nowcall.Settings{
-			Plugin:       name,
-			Enabled:      deref(s.NowCall.Enabled, true),
-			Packages:     s.NowCall.Packages,
-			IncludeTests: deref(s.NowCall.IncludeTests, false),
-		}),
+		nowcall.NewAnalyzer(p.nowCall()),
 	}, nil
 }
 

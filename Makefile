@@ -36,6 +36,13 @@ cover-check: test-cov ## Run tests with coverage and fail below COVERAGE_MIN
 vet: ## Run go vet
 	go vet ./...
 
+# Every module in the repo: the root and each analyzer's testdata/ fixture
+# module, which ./... never reaches.
+MODULES = $(sort $(patsubst %/go.mod,%,$(shell find . -name go.mod -not -path './bin/*')))
+
 .PHONY: tidy
-tidy: ## Tidy module dependencies
-	go mod tidy
+tidy: ## Tidy every module (root and fixture modules)
+	@for m in $(MODULES); do \
+		echo "go mod tidy ($$m)"; \
+		go -C "$$m" mod tidy || exit 1; \
+	done

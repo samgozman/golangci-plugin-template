@@ -19,7 +19,7 @@ is for working on the code.
 make test          # go test -race -v ./...
 make cover-check   # tests + coverage gate (CI fails below 90%)
 make vet           # go vet ./...
-make tidy          # go mod tidy (CI fails if it changes go.mod/go.sum)
+make tidy          # go mod tidy in every module, fixtures included (CI fails on any change)
 make build         # build ./bin/custom-gcl with the plugin compiled in
 make run           # self-lint this repo with that binary
 ```
@@ -41,38 +41,72 @@ golangci-lint caches results and does not reliably notice a rebuilt plugin. Afte
   `.golangci.yml` `settings:` block onto each analyzer's `Settings` and lists the
   analyzers in `BuildAnalyzers`. Settings use one nested block per analyzer
   (`settings.nowcall.*`), with `*bool` fields so unset differs from an explicit
-  false. `deref` flattens them to plain values, with the default next to the field.
-  `GetLoadMode` returns `LoadModeTypesInfo`. Switch to `LoadModeSyntax` only if
+  false. A mapper per analyzer (`nowCall()`) flattens them to plain values with
+  `deref`, with the default next to the field. `New` decodes and validates the
+  settings: `register.DecodeSettings` rejects unknown keys, and each analyzer's
+  `Settings.Validate` rejects values that can't be meant. That is the only place
+  a config error can surface, since `NewAnalyzer` has no error return. An option
+  several analyzers share is a top-level field of `Settings`, passed into each
+  analyzer's settings by its mapper. `GetLoadMode` returns `LoadModeTypesInfo`. Switch to `LoadModeSyntax` only if
   every analyzer works on the AST alone: it is faster, but `pass.TypesInfo` is empty.
 - `examplecheck/nowcall/`: one analyzer, holding only its own domain logic.
 - `examplecheck/internal/nolint/`: `//nolint` parsing (`Collect`) and suppression
-  (`Info.Suppresses`), shared by every analyzer.
+  (`Info.Suppresses`), shared by every analyzer. It mirrors golangci-lint: a
+  directive covers its own line, and a directive on its own line also covers the
+  declaration or statement that starts on the next line in the same column.
+- `internal/` is also where logic shared by several analyzers goes (a type
+  matcher, a value tracer). Each such package gets its own white-box tests; don't
+  rely on the analyzers' fixtures to cover it. If several need to type-check a
+  snippet in tests, give them one shared helper rather than a copy each.
+- `docs/`: recipes, e.g. `third-party-library.md` for rules about a library.
 
 ## Copy `nowcall` to add a check
 
 Create a sibling package next to `nowcall/` that exposes
 `NewAnalyzer(Settings) *analysis.Analyzer`. Add a settings block for it to
-`Settings` in `plugin.go`, append it to `BuildAnalyzers`, and pass the plugin
-`name` into its settings. The `new-analyzer` skill in `.claude/skills/` walks
+`Settings` in `plugin.go` with a mapper, validate it in `New`, append it to
+`BuildAnalyzers`, and pass the plugin `name` into its settings. The `new-analyzer` skill in `.claude/skills/` walks
 through the steps.
 
 Within the package:
 
-- `<name>.go`: the `Settings` struct, `NewAnalyzer`, and the `checker` type that
-  carries settings through the walk (no package-level mutable state). `run` walks
-  the AST. Call dispatch resolves the callee through `pass.TypesInfo.Uses`, so
-  aliased and dot imports still match. It honours `//nolint` only after confirming
-  the call is one it would report, then hands off.
-- `check.go`: the matching logic and pure helpers specific to this check.
+- `<name>.go`: the `Settings` struct and `Validate`, `NewAnalyzer`, and the
+  `checker` type that carries settings through the walk (no package-level mutable
+  state). `run` walks the AST and dispatches on a node type switch: one case and
+  one check method per node kind (calls, binary expressions, assignments...).
+  `checkCall` resolves the callee with `typeutil.Callee` and `Origin()`, so
+  aliased, dot-imported, parenthesised and generic callees still match. It honours
+  `//nolint` only after confirming the node is one it would report, then calls
+  `report` with the tag.
+- `check.go`: the analyzer `name`, the matching logic and pure helpers specific
+  to this check.
+
+## Removing the example
+
+Once a real analyzer exists, delete `nowcall` in one commit:
+
+1. Delete `<plugin>/nowcall/`, its block in `Settings`, its `nowCall()` mapper,
+   its validation call in `New`, and its entry in `BuildAnalyzers`.
+2. Update `plugin_internal_test.go` (expected analyzer names, `TestNew`).
+3. Remove its `settings:` block from `.golangci.yml` and its row and block from
+   `README.md`.
+4. Replace the remaining mentions: `grep -rn nowcall --exclude-dir=.git .`
+   lists them (this file, `CONTRIBUTING.md`, the `new-analyzer` skill). Point
+   them at your own analyzer as the one to copy, rather than deleting the advice.
+5. If no analyzer needs `pass.TypesInfo` any more, consider `LoadModeSyntax`.
 
 ## Design principles
 
 - **An always-on baseline with no false positives; stricter checks are opt-in.**
   A check that can misfire gets its own setting and is off by default.
 - **Skip what can't be resolved statically** rather than guess. A call whose
-  callee doesn't resolve to a `*types.Func` is not reported.
-- **Tag every diagnostic with its source.** Messages end in `(nowcall)`, or in the
-  name of the setting that produced them, so users know what to configure.
+  callee doesn't resolve to a `*types.Func` is not reported. Call `types.Unalias`
+  before asserting `*types.Named`, so aliases neither hide a match nor make one.
+- **Tag every diagnostic with its source.** `report` appends the tag: `(nowcall)`,
+  or the name of the setting that produced the diagnostic, so users know what to
+  configure.
+- **Reject bad config loudly.** Unknown keys and invalid values fail at startup;
+  never fall back silently.
 
 ## Gotcha: `//nolint` names the plugin, not the analyzer
 
@@ -89,8 +123,12 @@ so `analysistest` behaves like golangci-lint. They can't import the plugin packa
   regexps next to the expected diagnostics. The fixture is the spec, so keep it
   readable.
 - A fixture with no `// want` only proves something if the analyzer would
-  otherwise report there. When adding a negative fixture, break the code briefly
-  and check that the test fails.
+  otherwise report there. When adding a negative fixture, break the analyzer
+  briefly (e.g. make the matcher accept everything) and check the test fails with
+  `unexpected diagnostic`. A break that doesn't compile fails too, but proves
+  nothing.
+- Each fixture module is named `<analyzer>fixtures`, so modules never clash.
+  The fixture checklist is in the `new-analyzer` skill.
 - Pure helpers and the plugin wiring have white-box `*_internal_test.go` tests.
 - Aim for **100% coverage**; CI enforces 90% via `make cover-check`. When changing
   behaviour, add or update a fixture and a unit test for any new helper.
@@ -98,8 +136,11 @@ so `analysistest` behaves like golangci-lint. They can't import the plugin packa
 ## Style
 
 Comments explain *why* a non-obvious thing is done, not what the code plainly
-says. Keep changes small: one behavioural change per PR. Update `CHANGELOG.md`
-(and `README.md` when behaviour changes).
+says. Keep changes small: one behavioural change per PR. Add a `CHANGELOG.md`
+entry for anything a user of the plugin would notice (rules, messages, settings,
+`//nolint` handling, the golangci-lint version), and update `README.md` when
+behaviour changes. Internal-only changes (tests, CI, refactors, docs for
+contributors) need no entry.
 
 ### Commit messages
 

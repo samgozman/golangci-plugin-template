@@ -35,5 +35,11 @@ func Values() {
 	_ = time.Duration(5) * time.Second
 	_ = time.Unix(0, 0)
 	_ = errors.New("x").Error() // a method with no package (error.Error)
-	func() {}()                 // a call that is neither a selector nor an identifier
+	func() {}()                 // a call with no named callee
+
+	_ = Generic[int](1)
+	_ = Generic("x")
 }
+
+// Generic shares no name with the clock reads; calling it exercises Origin.
+func Generic[T any](v T) T { return v }

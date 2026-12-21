@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// tag ends every diagnostic, naming the analyzer that produced it.
-const tag = "nowcall"
+// name is the analyzer's name, and the tag that ends its diagnostics.
+const name = "nowcall"
 
 // clockReads are the package time functions that read the wall clock.
 var clockReads = map[string]bool{
@@ -42,4 +42,11 @@ func matchesPackage(patterns []string, path string) bool {
 		}
 	}
 	return false
+}
+
+// validPattern reports whether p is a pattern matchesPackage understands: a
+// non-empty import path, with "..." only as a trailing "/..." element.
+func validPattern(p string) bool {
+	path := strings.TrimSuffix(p, "/...")
+	return path != "" && !strings.Contains(path, "...")
 }

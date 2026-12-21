@@ -27,3 +27,24 @@ func TestMatchesPackage(t *testing.T) {
 		})
 	}
 }
+
+func TestValidate(t *testing.T) {
+	tests := []struct {
+		patterns []string
+		ok       bool
+	}{
+		{nil, true},
+		{[]string{"example.com/a", "example.com/b/..."}, true},
+		{[]string{""}, false},
+		{[]string{"/..."}, false},
+		{[]string{"example.com/.../b"}, false},
+		{[]string{"example.com/a..."}, false},
+	}
+
+	for _, tt := range tests {
+		err := Settings{Packages: tt.patterns}.Validate()
+		if (err == nil) != tt.ok {
+			t.Errorf("Validate(%q) error = %v, want ok=%v", tt.patterns, err, tt.ok)
+		}
+	}
+}

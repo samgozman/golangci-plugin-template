@@ -70,6 +70,20 @@ func TestNew_InvalidSettings(t *testing.T) {
 	}
 }
 
+func TestNew_UnknownKey(t *testing.T) {
+	// DecodeSettings rejects unknown keys, so a typo fails instead of being ignored.
+	if _, err := New(map[string]any{"nowcall": map[string]any{"enabeld": false}}); err == nil {
+		t.Fatal("expected error for an unknown settings key, got nil")
+	}
+}
+
+func TestNew_ValidationError(t *testing.T) {
+	_, err := New(map[string]any{"nowcall": map[string]any{"packages": []any{""}}})
+	if err == nil {
+		t.Fatal("expected error for an invalid packages pattern, got nil")
+	}
+}
+
 func TestDeref(t *testing.T) {
 	f := false
 	if got := deref(&f, true); got {

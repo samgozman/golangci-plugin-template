@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- golangci-lint is pinned to v2.15.0 (v2.12.2 can't read Go 1.27 export data).
+  The version is set only in `.custom-gcl.yml`; CI reads it from there and
+  self-lints with stable Go.
+- `nowcall` resolves callees with `typeutil.Callee`, so parenthesised callees
+  such as `(time.Now)()` are reported, and generic callees match through `Origin`.
+- An invalid `nowcall.packages` pattern (empty, or `...` mid-path) is a config
+  error at startup.
+- The fixture module is named after the analyzer (`nowcallfixtures`), so copied
+  analyzers don't clash.
+- `make tidy` tidies every module, including `testdata/` fixture modules, and CI
+  fails on any change.
+- `scripts/init.sh` writes a README with rules, install, settings and `//nolint`
+  sections.
+
+### Fixed
+
+- `//nolint // reason` now counts as a bare `//nolint`, as in golangci-lint.
+- A `//nolint` on its own line now covers the declaration or statement below it,
+  as in golangci-lint.
+
+### Added
+
+- `docs/third-party-library.md`: the stub module, conformance module, Makefile
+  target, CI job and Dependabot entry for rules about a library.
+- Docs for removing the example, bumping the toolchain, shared settings, config
+  validation, matching beyond calls, and proving negative fixtures. The
+  `new-analyzer` skill has a fuller fixture checklist and fits spec-driven runs.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

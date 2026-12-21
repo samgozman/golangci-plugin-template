@@ -49,6 +49,9 @@ service.go:12:9: time.Now reads the wall clock: use the injected clock (nowcall)
 Calls are resolved through type information, so `clock "time"` aliases and dot
 imports still match, and a `Clock` interface's own `Now` does not.
 
+Settings are strict: an unknown key (a typo such as `include-test`) or an
+invalid `packages` pattern fails the run at startup instead of being ignored.
+
 ```yaml
 linters:
   enable:
@@ -80,6 +83,7 @@ resolution, `//nolint` handling, and fixtures.
 | `examplecheck/internal/nolint/`        | `//nolint` parsing and suppression, shared by every analyzer.                   |
 | `.custom-gcl.yml`                      | Tells `golangci-lint custom` which plugins to compile in.                       |
 | `.golangci.yml`                        | Example consumer config; also self-lints this repo.                             |
+| `docs/`                                | Recipes, e.g. matching a third-party library through a stub module.             |
 | `scripts/init.sh`                      | Renames the template. Deleted after it runs.                                    |
 | `CLAUDE.md` (`AGENTS.md` links to it)  | Guide for coding agents.                                                        |
 | `.claude/skills/new-analyzer/`         | Skill that scaffolds a new analyzer from `nowcall`.                             |
@@ -102,7 +106,7 @@ The analyzer code is the same either way. What changes is where it lives and how
 <tr><td>
 
 ```yaml
-version: v2.12.2
+version: v2.15.0
 name: custom-gcl
 destination: ./bin
 plugins:
@@ -114,7 +118,7 @@ plugins:
 </td><td>
 
 ```yaml
-version: v2.12.2
+version: v2.15.0
 name: custom-gcl
 destination: ./bin
 plugins:
@@ -132,23 +136,20 @@ keep it local.
 
 ## Checking a third-party library
 
-Most useful rules are about a library: "always pass a timeout to this client",
-"this call's arguments must match that function". The analyzer should not import
-the library. Match by package path through `go/types` instead, and keep two
-extra modules:
+Most useful rules are about a library. The analyzer should not import it: match
+by package path through `go/types`, and keep two extra modules:
 
 - **A stub module** that declares only the library's types and functions the
-  analyzer matches. Each fixture module pulls it in with a `replace` directive,
-  so fixtures build offline and fast. Mirror the real package layout, including
-  type aliases, or the tests pass against a shape the real library doesn't have.
+  analyzer matches, under the library's own module path. Each fixture module
+  pulls it in with a `replace`, so fixtures build offline.
 - **A conformance module** that imports the real library and asserts, at compile
-  time, that every shape the stub promises still exists. CI builds it, and
-  Dependabot bumps the library there, so drift fails the bump PR.
+  time, every shape the stub promises. CI builds the assertions against both the
+  real library and the stub, and Dependabot bumps the library, so drift fails
+  the bump PR.
 
-[temporalcheck-lint](https://github.com/samgozman/temporalcheck-lint) uses this
-pattern: see its [`internal/sdkstub`](https://github.com/samgozman/temporalcheck-lint/tree/main/temporalcheck/internal/sdkstub)
-and [`conformance/`](https://github.com/samgozman/temporalcheck-lint/tree/main/conformance).
-This template ships no stub because `nowcall` only uses the standard library.
+[docs/third-party-library.md](docs/third-party-library.md) has the recipe: the
+`go.mod` files, the Makefile target, the CI job and the Dependabot entry. This
+template ships no stub because `nowcall` only uses the standard library.
 
 ## Development
 

@@ -15,6 +15,22 @@ func Suppressed() {
 	_ = time.Since( //nolint:examplecheck
 		time.Time{},
 	)
+
+	// A bare //nolint followed by an explanation.
+	_ = time.Now() //nolint // fixed clock not needed here
+
+	// A directive on its own line covers the statement below it.
+	//nolint:examplecheck
+	if time.Now().IsZero() {
+		_ = time.Now()
+	}
+}
+
+// A directive above a declaration covers the whole declaration.
+//
+//nolint:examplecheck
+func SuppressedDecl() time.Duration {
+	return time.Since(time.Now())
 }
 
 func Reported() {

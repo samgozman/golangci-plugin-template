@@ -19,8 +19,10 @@ func directive(plugin, text string) bool {
 		return false
 	}
 
+	// Like golangci-lint's own filter (^nolint( |:|$)), anything after a space
+	// is not a list: "//nolint // generated" is a bare //nolint.
 	rest := strings.TrimPrefix(text, "//nolint")
-	if rest == "" {
+	if rest == "" || strings.HasPrefix(rest, " ") {
 		return true // bare //nolint suppresses every linter
 	}
 
@@ -48,12 +50,17 @@ func directive(plugin, text string) bool {
 type Info struct {
 	fileSuppressed bool         // a directive before the package clause suppresses the whole file
 	lines          map[int]bool // line numbers carrying a directive
+	blocks         []lineRange  // nodes covered by a directive on the line above them
 }
+
+// lineRange is an inclusive range of line numbers.
+type lineRange struct{ from, to int }
 
 // Collect scans the file's comments for directives that suppress plugin, the
 // name the plugin is registered under with golangci-lint.
 func Collect(plugin string, fset *token.FileSet, file *ast.File) Info {
 	info := Info{lines: make(map[int]bool)}
+	columns := make(map[int]int) // directive line -> its column
 
 	for _, group := range file.Comments {
 		for _, c := range group.List {
@@ -61,18 +68,39 @@ func Collect(plugin string, fset *token.FileSet, file *ast.File) Info {
 				continue
 			}
 
-			info.lines[fset.Position(c.Pos()).Line] = true
+			pos := fset.Position(c.Pos())
+			info.lines[pos.Line] = true
+			columns[pos.Line] = pos.Column
 			if c.Pos() < file.Package {
 				info.fileSuppressed = true
 			}
 		}
 	}
 
+	if len(columns) == 0 {
+		return info
+	}
+
+	// golangci-lint extends a directive to a node that starts on the next line in
+	// the same column, so //nolint above a func or statement covers all of it.
+	// Matching the column keeps a trailing directive from swallowing the next line.
+	ast.Inspect(file, func(n ast.Node) bool {
+		if n == nil {
+			return false
+		}
+		start := fset.Position(n.Pos())
+		if col, ok := columns[start.Line-1]; ok && col == start.Column {
+			info.blocks = append(info.blocks, lineRange{start.Line - 1, fset.Position(n.End()).Line})
+		}
+		return true
+	})
+
 	return info
 }
 
-// Suppresses reports whether a directive covers node: the whole file is suppressed,
-// or a directive sits on any line the node spans.
+// Suppresses reports whether a directive covers node: the whole file is
+// suppressed, a directive sits on any line the node spans, or the node starts
+// inside a declaration or statement with a directive on the line above it.
 func (info Info) Suppresses(fset *token.FileSet, node ast.Node) bool {
 	if info.fileSuppressed {
 		return true
@@ -82,6 +110,12 @@ func (info Info) Suppresses(fset *token.FileSet, node ast.Node) bool {
 	end := fset.Position(node.End()).Line
 	for line := start; line <= end; line++ {
 		if info.lines[line] {
+			return true
+		}
+	}
+
+	for _, b := range info.blocks {
+		if start >= b.from && start <= b.to {
 			return true
 		}
 	}
