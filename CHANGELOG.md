@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- README "Rolling it out" notes: a Makefile that pins the Go toolchain and the
+  golangci-lint version, counting every finding on a first run, and keeping a
+  full-tree run in CI for checks that use analysis facts.
+
+### Removed
+
+- The `internal/nolint` helper and the analyzers' `Plugin` setting it needed.
+
+### Fixed
+
+- Analyzers no longer drop diagnostics under `//nolint` themselves; golangci-lint
+  applies the directives. Before, `nolintlint` with `allow-unused: false`
+  reported every such directive as unused, and `golangci-lint run --fix` deleted
+  them, after which the findings came back. In plain `analysistest` runs a line
+  with `//nolint` is now reported.
+
 ## [0.2.0] - 2026-12-21
 
 ### Changed
