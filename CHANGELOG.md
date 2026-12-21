@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 
 - README "Rolling it out" notes: a Makefile that pins the Go toolchain and the
@@ -73,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README, CONTRIBUTING, agent guide (`CLAUDE.md`, linked as `AGENTS.md`) and a
   `new-analyzer` skill.
 
-[Unreleased]: https://github.com/samgozman/golangci-plugin-template/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/samgozman/golangci-plugin-template/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/samgozman/golangci-plugin-template/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/samgozman/golangci-plugin-template/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samgozman/golangci-plugin-template/releases/tag/v0.1.0
